@@ -15,6 +15,8 @@ export const DEFAULT_PLUGIN_ICON_URL =
   typeof __DEFAULT_PLUGIN_ICON_URL__ === "string"
     ? __DEFAULT_PLUGIN_ICON_URL__
     : "https://espdesign.github.io/grayjay-dgg-plugin/icon.png";
+export const PLUGIN_ICON_VERSION =
+  typeof __PLUGIN_ICON_VERSION__ === "string" ? __PLUGIN_ICON_VERSION__ : "";
 export const DEFAULT_PLATFORM_ICONS_BASE_URL =
   typeof __DEFAULT_PLATFORM_ICONS_BASE_URL__ === "string"
     ? __DEFAULT_PLATFORM_ICONS_BASE_URL__

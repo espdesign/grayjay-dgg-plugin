@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import esbuild from "esbuild";
@@ -98,6 +99,9 @@ const baseSourceUrl = String(templateConfigForDefine.sourceUrl || "").replace(
   /\/config\.json$/,
   channel === "staging" ? "/staging" : ""
 );
+const iconHash = fs.existsSync(iconSrc)
+  ? crypto.createHash("sha256").update(fs.readFileSync(iconSrc)).digest("hex").slice(0, 8)
+  : "";
 
 const buildOptions = {
   entryPoints: [path.join(rootDir, "src", "index.ts")],
@@ -110,8 +114,11 @@ const buildOptions = {
   logLevel: "info",
   legalComments: "none",
   define: {
-    __DEFAULT_PLUGIN_ICON_URL__: JSON.stringify(`${baseSourceUrl}/icon.png`),
+    __DEFAULT_PLUGIN_ICON_URL__: JSON.stringify(
+      iconHash ? `${baseSourceUrl}/icon.png?v=${iconHash}` : `${baseSourceUrl}/icon.png`
+    ),
     __DEFAULT_PLATFORM_ICONS_BASE_URL__: JSON.stringify(`${baseSourceUrl}/icons`),
+    __PLUGIN_ICON_VERSION__: JSON.stringify(iconHash),
   },
 };
 

@@ -7,6 +7,7 @@ import {
   DGG_STREAM_INFO_URL,
   PLATFORM_ICON_FILES,
   PLATFORM_NAME,
+  PLUGIN_ICON_VERSION,
   VYNEER_EMBEDS_URL,
   safeLog,
   throwScriptError,
@@ -466,8 +467,9 @@ export function buildBigscreenFeed(options: BuildFeedOptions): BigscreenItem[] {
 }
 
 export function getPluginIconUrl(sourceUrl?: string): string {
+  const versionSuffix = PLUGIN_ICON_VERSION ? `?v=${PLUGIN_ICON_VERSION}` : "";
   if (typeof sourceUrl === "string" && sourceUrl.trim().length > 0) {
-    return sourceUrl.trim().replace(/\/[^/?#]+(?:[?#].*)?$/, "/icon.png");
+    return sourceUrl.trim().replace(/\/[^/?#]+(?:[?#].*)?$/, `/icon.png${versionSuffix}`);
   }
   return DEFAULT_PLUGIN_ICON_URL;
 }
