@@ -432,7 +432,20 @@ export function buildBigscreenFeed(options: BuildFeedOptions): BigscreenItem[] {
     throwScriptError(`Could not load Destiny.gg Bigscreen feeds: ${msg}`);
   }
 
-  const destinyKeys = new Set(destinyItems.map((i) => `${i.platform}:${i.id.toLowerCase()}`));
+  const communityByKey = new Map<string, BigscreenItem>();
+  for (const item of communityItems) {
+    communityByKey.set(`${item.platform}:${item.id.toLowerCase()}`, item);
+  }
+
+  const mergedDestiny = destinyItems.map((item) => {
+    const match = communityByKey.get(`${item.platform}:${item.id.toLowerCase()}`);
+    if (match && typeof match.dggChatters === "number") {
+      return { ...item, dggChatters: match.dggChatters };
+    }
+    return item;
+  });
+
+  const destinyKeys = new Set(mergedDestiny.map((i) => `${i.platform}:${i.id.toLowerCase()}`));
 
   const filteredCommunity = communityItems.filter((item) => {
     const key = `${item.platform}:${item.id.toLowerCase()}`;
@@ -443,8 +456,8 @@ export function buildBigscreenFeed(options: BuildFeedOptions): BigscreenItem[] {
   });
 
   const filteredDestiny = options.showUnsupported
-    ? destinyItems
-    : destinyItems.filter((item) => item.supported);
+    ? mergedDestiny
+    : mergedDestiny.filter((item) => item.supported);
 
   return [...filteredDestiny, ...filteredCommunity];
 }
@@ -459,14 +472,10 @@ export function formatBigscreenTitle(item: BigscreenItem): string {
     return item.title ? `${prefix} Destiny — ${item.title}` : `${prefix} Destiny`;
   }
 
-  const chatterSuffix =
-    typeof item.dggChatters === "number"
-      ? ` (${item.dggChatters} ${item.dggChatters === 1 ? "DGGer" : "DGGers"})`
-      : "";
   const label = item.channelName || item.id;
   const prefix = item.supported ? `[${platformLabel}]` : `[${platformLabel} — Unsupported]`;
   const titleSuffix = item.title ? ` — ${item.title}` : "";
-  return `${prefix} ${label}${chatterSuffix}${titleSuffix}`;
+  return `${prefix} ${label}${titleSuffix}`;
 }
 
 export function toPlatformVideo(item: BigscreenItem, pluginId: string): PlatformVideo {
@@ -486,7 +495,7 @@ export function toPlatformVideo(item: BigscreenItem, pluginId: string): Platform
     ),
     uploadDate: item.startedAt ?? Math.floor(Date.now() / 1000),
     duration: item.duration ?? 0,
-    viewCount: item.viewers ?? item.dggChatters ?? 0,
+    viewCount: item.dggChatters ?? item.viewers ?? 0,
     url: item.url,
     isLive: true,
   });

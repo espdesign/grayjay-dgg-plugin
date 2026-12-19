@@ -181,13 +181,16 @@ export function createPluginSource(): PluginSource {
         );
       }
 
-      if (!matchingItem) {
-        const liveEmbeds = watching.getLiveEmbeds();
-        if (liveEmbeds) {
-          const targetIdLower = targetId.toLowerCase();
-          matchingItem = liveEmbeds.find(
-            (i) => i.platform === targetPlatform && i.id.toLowerCase() === targetIdLower
-          );
+      const liveEmbeds = watching.getLiveEmbeds();
+      if (liveEmbeds) {
+        const targetIdLower = targetId.toLowerCase();
+        const liveMatch = liveEmbeds.find(
+          (i) => i.platform === targetPlatform && i.id.toLowerCase() === targetIdLower
+        );
+        if (!matchingItem) {
+          matchingItem = liveMatch;
+        } else if (liveMatch && typeof liveMatch.dggChatters === "number") {
+          matchingItem = { ...matchingItem, dggChatters: liveMatch.dggChatters };
         }
       }
 
@@ -264,7 +267,7 @@ export function createPluginSource(): PluginSource {
         ),
         uploadDate: matchingItem?.startedAt ?? Math.floor(Date.now() / 1000),
         duration: extracted.duration,
-        viewCount: extracted.viewCount,
+        viewCount: matchingItem?.dggChatters ?? extracted.viewCount,
         url: canonicalUrl,
         isLive: extracted.isLive,
         description,

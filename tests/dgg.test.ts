@@ -6,6 +6,7 @@ import {
   parseDestinyStreamInfo,
   parseDggLiveEmbeds,
   parseVyneerEmbeds,
+  toPlatformVideo,
 } from "../src/dgg";
 import { installMockGrayjayGlobals } from "./mocks/grayjayRuntime";
 
@@ -125,7 +126,12 @@ describe("dgg stream info and vyneer embeds", () => {
     ]);
 
     expect(formatBigscreenTitle(homeFeed[0])).toBe("[YouTube] Destiny — Live Now");
-    expect(formatBigscreenTitle(homeFeed[3])).toBe("[Rumble — Unsupported] otherguy (12 DGGers)");
+    expect(homeFeed[0].dggChatters).toBe(1500);
+    expect(toPlatformVideo(homeFeed[0], "test-plugin").viewCount).toBe(1500);
+    expect(homeFeed[1].dggChatters).toBeUndefined();
+    expect(toPlatformVideo(homeFeed[1], "test-plugin").viewCount).toBe(2000);
+    expect(formatBigscreenTitle(homeFeed[3])).toBe("[Rumble — Unsupported] otherguy");
+    expect(toPlatformVideo(homeFeed[3], "test-plugin").viewCount).toBe(12);
 
     const searchFeed = buildBigscreenFeed({
       includeCommunity: true,

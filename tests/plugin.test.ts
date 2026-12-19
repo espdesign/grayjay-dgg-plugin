@@ -268,15 +268,16 @@ describe("Grayjay plugin integration", () => {
       "https://www.destiny.gg/bigscreen#linkers/arealhumanbean",
       "https://www.destiny.gg/bigscreen#kick/naysgarden",
     ]);
-    expect(home.results[0].name).toBe(
-      "[Linkers] ARealHumanBean (577 DGGers) — ARealHumanBean's stream"
-    );
+    expect(home.results[0].name).toBe("[Linkers] ARealHumanBean — ARealHumanBean's stream");
+    expect(home.results[0].viewCount).toBe(577);
     expect(home.results[1].name).toBe(
-      "[Kick] NaysGarden (14 DGGers) — MORNING RECOVERY AND RESCUE SHOW SHOW!"
+      "[Kick] NaysGarden — MORNING RECOVERY AND RESCUE SHOW SHOW!"
     );
+    expect(home.results[1].viewCount).toBe(14);
 
     const details = p.getContentDetails("https://www.destiny.gg/bigscreen#linkers/arealhumanbean");
     expect(details.name).toBe("[Linkers] ARealHumanBean's stream");
+    expect(details.viewCount).toBe(577);
     expect(details.isLive).toBe(true);
     expect(details.live?.url).toBe("https://live-r2.linkers.ooo/live/abc/gen/master.m3u8");
     expect(details.live?.requestModifier?.headers).toEqual({
