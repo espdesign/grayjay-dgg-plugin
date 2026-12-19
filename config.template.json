@@ -1,0 +1,78 @@
+{
+  "name": "Destiny.gg Bigscreen",
+  "description": "Watch Destiny's livestreams and active DGG Bigscreen community embeds with integrated DGG chat.",
+  "author": "espdesign",
+  "authorUrl": "https://github.com/espdesign",
+  "platformUrl": "https://www.destiny.gg/bigscreen",
+  "sourceUrl": "https://espdesign.github.io/grayjay-dgg-plugin/config.json",
+  "repositoryUrl": "https://github.com/espdesign/grayjay-dgg-plugin",
+  "scriptUrl": "./script.js",
+  "version": 6,
+  "iconUrl": "./icon.png",
+  "id": "b6d9f12c-84a3-4e2e-9d1a-5f20c3e7a489",
+  "scriptSignature": "",
+  "scriptPublicKey": "",
+  "packages": [
+    "Http",
+    "Utilities"
+  ],
+  "allowUrls": [
+    "www.destiny.gg",
+    "destiny.gg",
+    "live.destiny.gg",
+    "vyneer.me",
+    "www.youtube.com",
+    "youtube.com",
+    "youtu.be",
+    "m.youtube.com",
+    "youtubei.googleapis.com",
+    "i.ytimg.com",
+    "kick.com",
+    "www.kick.com",
+    "web.kick.com",
+    "gql.twitch.tv",
+    "usher.ttvnw.net",
+    "www.twitch.tv",
+    "twitch.tv",
+    "static-cdn.jtvnw.net"
+  ],
+  "authentication": {
+    "loginUrl": "https://www.destiny.gg/login?follow=/bigscreen",
+    "completionUrl": "https://www.destiny.gg/embed/chat?*",
+    "cookiesToFind": [
+      "sid"
+    ],
+    "cookiesExclOthers": false,
+    "loginWarning": "Sign in with your Destiny.gg provider (Google, Twitch, Kick, X, etc.). Once redirected back to Bigscreen, this window will close automatically."
+  },
+  "settings": [
+    {
+      "variable": "minChatters",
+      "name": "Minimum DGG Chatters (Home)",
+      "description": "Minimum DGG chatters watching an embed to show it in the Home feed (Search always shows all active embeds).",
+      "type": "Text",
+      "default": "5"
+    },
+    {
+      "variable": "showCommunityEmbeds",
+      "name": "Show Community Embeds",
+      "description": "Show active community embeds from Vyneer below Destiny's streams in the Home feed.",
+      "type": "Boolean",
+      "default": "true"
+    },
+    {
+      "variable": "showUnsupportedPlatforms",
+      "name": "Show Unsupported Platforms",
+      "description": "Display active embeds from unsupported platforms (labeled as unsupported, not playable yet).",
+      "type": "Boolean",
+      "default": "true"
+    }
+  ],
+  "changelog": {
+    "6": [
+      "Initial public beta release hosted on GitHub Pages with RSA signing",
+      "Destiny multistream cards (YouTube, Kick) and active Vyneer community embeds",
+      "Integrated DGG WebView chat with live watching-status sync and auto-closing login"
+    ]
+  }
+}

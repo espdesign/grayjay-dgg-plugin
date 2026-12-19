@@ -1,0 +1,22 @@
+{
+  "name": "grayjay-dgg-plugin",
+  "version": "0.1.4",
+  "private": true,
+  "description": "Grayjay source plugin for Destiny.gg Bigscreen (Destiny's livestreams, active community embeds, and integrated DGG chat).",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "sign": "node scripts/sign.mjs",
+    "dev": "node scripts/dev-server.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.24.2",
+    "qrcode": "^1.5.4",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}
