@@ -4,8 +4,25 @@ import esbuild from "esbuild";
 import QRCode from "qrcode";
 import { generateIconPng } from "./generate-icon.mjs";
 
+function getArgValue(flag) {
+  const prefix = `${flag}=`;
+  const match = process.argv.find((arg) => arg.startsWith(prefix));
+  return match ? match.slice(prefix.length) : undefined;
+}
+
+const STAGING_PLUGIN_ID = "c7e0a23d-95b4-4f3f-ae2b-6031d4f8b59a";
+
 const rootDir = path.resolve(process.cwd());
-const distDir = path.join(rootDir, "dist");
+const channelRaw = (getArgValue("--channel") || process.env.PLUGIN_CHANNEL || "production").toLowerCase();
+const channel = channelRaw === "staging" ? "staging" : "production";
+const outDirArg = getArgValue("--out-dir") || process.env.OUT_DIR || "dist";
+const distDir = path.resolve(rootDir, outDirArg);
+const versionOverrideRaw = getArgValue("--version") || process.env.PLUGIN_VERSION_OVERRIDE;
+const versionOverride =
+  versionOverrideRaw && /^\d+$/.test(versionOverrideRaw) && Number(versionOverrideRaw) > 0
+    ? Number(versionOverrideRaw)
+    : undefined;
+
 const iconSrc = path.join(rootDir, "assets", "icon.png");
 const configTemplatePath = path.join(rootDir, "config.template.json");
 const pageTemplatePath = path.join(rootDir, "pages", "index.html");
@@ -22,6 +39,14 @@ async function copyStaticAssets() {
 
   const template = fs.readFileSync(configTemplatePath, "utf8");
   const config = JSON.parse(template);
+  if (channel === "staging") {
+    config.id = STAGING_PLUGIN_ID;
+    config.name = `${config.name} (Staging)`;
+    config.sourceUrl = config.sourceUrl.replace(/\/config\.json$/, "/staging/config.json");
+  }
+  if (versionOverride !== undefined) {
+    config.version = versionOverride;
+  }
   config.scriptSignature = "";
   config.scriptPublicKey = "";
   fs.writeFileSync(path.join(distDir, "config.json"), JSON.stringify(config, null, 2) + "\n");
@@ -32,6 +57,11 @@ async function copyStaticAssets() {
     const pkg = JSON.parse(fs.readFileSync(packageJsonPath, "utf8"));
     const configUrl = config.sourceUrl;
     const deepLink = `grayjay://plugin/${configUrl}`;
+    const channelTitleSuffix = channel === "staging" ? " (Staging)" : "";
+    const channelBadge =
+      channel === "staging"
+        ? `STAGING &middot; v${pkg.version} &middot; build ${config.version}`
+        : `v${pkg.version} &middot; build ${config.version}`;
     const qrSvg = await QRCode.toString(configUrl, {
       type: "svg",
       margin: 2,
@@ -39,6 +69,8 @@ async function copyStaticAssets() {
     });
     const html = fs
       .readFileSync(pageTemplatePath, "utf8")
+      .replaceAll("{{CHANNEL_TITLE_SUFFIX}}", channelTitleSuffix)
+      .replaceAll("{{CHANNEL_BADGE}}", channelBadge)
       .replaceAll("{{VERSION}}", String(config.version))
       .replaceAll("{{SEMVER}}", String(pkg.version))
       .replaceAll("{{CONFIG_URL}}", configUrl)
@@ -63,7 +95,10 @@ const buildOptions = {
 export async function buildOnce() {
   await copyStaticAssets();
   await esbuild.build(buildOptions);
-  console.log("Built dist/script.js, dist/config.json, dist/icon.png, and dist/index.html");
+  const relOut = path.relative(rootDir, distDir) || ".";
+  console.log(
+    `Built [${channel}] ${relOut}/script.js, ${relOut}/config.json, ${relOut}/icon.png, and ${relOut}/index.html`
+  );
 }
 
 export async function startWatch() {

@@ -1,5 +1,7 @@
 node_modules/
 dist/
+dist-staging/
+site/
 keys/
 *.pem
 .DS_Store

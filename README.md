@@ -70,6 +70,17 @@ npm run dev         # Watch & serve dist/ on port 8080 for Grayjay DevPortal
    - In CI, set the `SIGNING_PRIVATE_KEY` environment variable (PEM or base64-encoded PEM).
 3. Publish `dist/config.json`, `dist/script.js`, and `dist/icon.png`.
 
+### Staging / Testing Before Production
+
+Pull requests from this repository and manual `workflow_dispatch` runs deploy a side-by-side staging build to `/staging/` while keeping Production at `/` built exclusively from `main`:
+
+- **Staging install page & QR code**: <https://espdesign.github.io/grayjay-dgg-plugin/staging/>
+- **Staging `config.json` URL**: `https://espdesign.github.io/grayjay-dgg-plugin/staging/config.json`
+- Installs in Grayjay as **`Destiny.gg Bigscreen (Staging)`** with its own plugin ID (`c7e0a23d-95b4-4f3f-ae2b-6031d4f8b59a`) and monotonically increasing build number (`github.run_number`), so it won't overwrite your production install.
+- To build locally for staging: `npm run build:staging` (outputs to `dist-staging/`).
+
+> **GitHub Environment note:** The `github-pages` environment's deployment branch policy currently only allows `main`. To let PRs deploy `/staging/` automatically, allow your PR/feature branches in **Settings → Environments → github-pages**. Otherwise, run the workflow manually from `main` via **Actions → Deploy Grayjay Plugin to GitHub Pages → Run workflow** and pass your branch/tag/SHA in `staging_ref`.
+
 ## Adding a New Platform Extractor
 
 1. Create `src/extractors/<platform>.ts` implementing `StreamExtractor` from `src/extractors/types.ts`.

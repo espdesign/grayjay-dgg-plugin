@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:staging": "node scripts/build.mjs --channel=staging --out-dir=dist-staging",
     "watch": "node scripts/build.mjs --watch",
     "sign": "node scripts/sign.mjs",
     "dev": "node scripts/dev-server.mjs",

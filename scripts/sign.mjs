@@ -2,8 +2,16 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
+function getArgValue(flag) {
+  const prefix = `${flag}=`;
+  const match = process.argv.find((arg) => arg.startsWith(prefix));
+  return match ? match.slice(prefix.length) : undefined;
+}
+
 const rootDir = path.resolve(process.cwd());
-const distDir = path.join(rootDir, "dist");
+const outDirArg = getArgValue("--out-dir") || process.env.OUT_DIR || "dist";
+const distDir = path.resolve(rootDir, outDirArg);
+const relOut = path.relative(rootDir, distDir) || ".";
 const scriptPath = path.join(distDir, "script.js");
 const configPath = path.join(distDir, "config.json");
 const keysDir = path.join(rootDir, "keys");
@@ -34,7 +42,7 @@ function loadOrCreatePrivateKey() {
 }
 
 if (!fs.existsSync(scriptPath) || !fs.existsSync(configPath)) {
-  console.error("Missing dist/script.js or dist/config.json. Run `npm run build` first.");
+  console.error(`Missing ${relOut}/script.js or ${relOut}/config.json. Run \`npm run build\` first.`);
   process.exit(1);
 }
 
@@ -52,4 +60,4 @@ config.scriptSignature = signature;
 config.scriptPublicKey = publicKey;
 fs.writeFileSync(configPath, JSON.stringify(config, null, 2) + "\n");
 
-console.log("Signed dist/script.js and updated dist/config.json.");
+console.log(`Signed ${relOut}/script.js and updated ${relOut}/config.json.`);

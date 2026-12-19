@@ -3,7 +3,15 @@ name: Deploy Grayjay Plugin to GitHub Pages
 on:
   push:
     branches: ["main"]
+  pull_request:
+    branches: ["main"]
   workflow_dispatch:
+    inputs:
+      staging_ref:
+        description: "Branch, tag, or commit SHA to deploy to /staging/ (defaults to current ref)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -15,7 +23,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -39,10 +47,78 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Sign plugin
+  build_pages:
+    runs-on: ubuntu-latest
+    needs: verify
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - name: Determine staging ref
+        id: refs
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_STAGING_REF: ${{ inputs.staging_ref }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GITHUB_SHA_VAL: ${{ github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_STAGING_REF" ]; then
+            echo "staging_ref=$INPUT_STAGING_REF" >> "$GITHUB_OUTPUT"
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
+            echo "staging_ref=$PR_HEAD_SHA" >> "$GITHUB_OUTPUT"
+          else
+            echo "staging_ref=$GITHUB_SHA_VAL" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout production (main)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: prod-src
+
+      - name: Checkout staging ref
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.refs.outputs.staging_ref }}
+          path: staging-src
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: prod-src/package-lock.json
+
+      - name: Install production dependencies
+        working-directory: prod-src
+        run: npm ci
+
+      - name: Build and sign production (/)
+        working-directory: prod-src
         env:
           SIGNING_PRIVATE_KEY: ${{ secrets.SIGNING_PRIVATE_KEY }}
-        run: npm run sign
+        run: |
+          SITE_DIR="${{ github.workspace }}/site"
+          mkdir -p "$SITE_DIR"
+          if grep -q -- '--out-dir' scripts/build.mjs; then
+            node scripts/build.mjs --channel=production --out-dir="$SITE_DIR"
+            node scripts/sign.mjs --out-dir="$SITE_DIR"
+          else
+            npm run build
+            npm run sign
+            cp -a dist/. "$SITE_DIR/"
+          fi
+
+      - name: Install staging dependencies
+        working-directory: staging-src
+        run: npm ci
+
+      - name: Build and sign staging (/staging/)
+        working-directory: staging-src
+        env:
+          SIGNING_PRIVATE_KEY: ${{ secrets.SIGNING_PRIVATE_KEY }}
+        run: |
+          STAGING_DIR="${{ github.workspace }}/site/staging"
+          node scripts/build.mjs --channel=staging --out-dir="$STAGING_DIR" --version="${{ github.run_number }}"
+          node scripts/sign.mjs --out-dir="$STAGING_DIR"
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -50,15 +126,28 @@ jobs:
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: site
 
   deploy:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
-    needs: build
+    needs: build_pages
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Write deployment summary
+        env:
+          STAGING_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.staging_ref || github.event_name == 'pull_request' && github.event.pull_request.head.ref || github.ref_name }}
+        run: |
+          {
+            echo "### GitHub Pages Deployment"
+            echo ""
+            echo "| Channel | Ref | Install Page | Config URL |"
+            echo "| --- | --- | --- | --- |"
+            echo "| Production | \`main\` | https://espdesign.github.io/grayjay-dgg-plugin/ | \`https://espdesign.github.io/grayjay-dgg-plugin/config.json\` |"
+            echo "| Staging | \`${STAGING_REF}\` | https://espdesign.github.io/grayjay-dgg-plugin/staging/ | \`https://espdesign.github.io/grayjay-dgg-plugin/staging/config.json\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
