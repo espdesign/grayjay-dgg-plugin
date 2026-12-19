@@ -17,6 +17,7 @@ import {
   buildBigscreenFeed,
   fetchDestinyStreams,
   getDefaultThumbnailUrl,
+  getPlatformIconUrl,
   matchesSearchQuery,
   toPlatformVideo,
 } from "./dgg";
@@ -46,6 +47,10 @@ export function createPluginSource(): PluginSource {
 
   function getPluginId(): string {
     return state.config?.id || (typeof plugin !== "undefined" ? plugin?.config?.id : undefined) || DEFAULT_PLUGIN_ID;
+  }
+
+  function getSourceUrl(): string | undefined {
+    return state.config?.sourceUrl || (typeof plugin !== "undefined" ? plugin?.config?.sourceUrl : undefined);
   }
 
   function getEffectiveSettings(): PluginSettings {
@@ -86,7 +91,8 @@ export function createPluginSource(): PluginSource {
       });
 
       const pluginId = getPluginId();
-      const videos = items.map((item) => toPlatformVideo(item, pluginId));
+      const sourceUrl = getSourceUrl();
+      const videos = items.map((item) => toPlatformVideo(item, pluginId, sourceUrl));
       return new VideoPager(videos, false);
     },
 
@@ -115,9 +121,10 @@ export function createPluginSource(): PluginSource {
       });
 
       const pluginId = getPluginId();
+      const sourceUrl = getSourceUrl();
       const matches = items
         .filter((item) => matchesSearchQuery(item, query || ""))
-        .map((item) => toPlatformVideo(item, pluginId));
+        .map((item) => toPlatformVideo(item, pluginId, sourceUrl));
 
       return new VideoPager(matches, false);
     },
@@ -257,13 +264,13 @@ export function createPluginSource(): PluginSource {
 
       return new PlatformVideoDetails({
         id: new PlatformID(PLATFORM_NAME, `${targetPlatform}:${targetId}`, pluginId),
-        name: `[${platformLabel}] ${extracted.title}`,
+        name: extracted.title,
         thumbnails: new Thumbnails([new Thumbnail(thumbnailUrl, 0)]),
         author: new PlatformAuthorLink(
           new PlatformID(PLATFORM_NAME, `${targetPlatform}:${targetId}:author`, pluginId),
-          extracted.authorName,
+          `${extracted.authorName} · ${platformLabel}`,
           DGG_BIGSCREEN_URL,
-          extracted.authorAvatar || DEFAULT_ICON_URL
+          getPlatformIconUrl(targetPlatform, getSourceUrl())
         ),
         uploadDate: matchingItem?.startedAt ?? Math.floor(Date.now() / 1000),
         duration: extracted.duration,

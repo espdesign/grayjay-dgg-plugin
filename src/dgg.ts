@@ -1,8 +1,10 @@
 import {
   DEFAULT_ICON_URL,
+  DEFAULT_PLATFORM_ICONS_BASE_URL,
   DESTINY_PLATFORM_PRIORITY,
   DGG_BIGSCREEN_URL,
   DGG_STREAM_INFO_URL,
+  PLATFORM_ICON_FILES,
   PLATFORM_NAME,
   VYNEER_EMBEDS_URL,
   safeLog,
@@ -462,25 +464,47 @@ export function buildBigscreenFeed(options: BuildFeedOptions): BigscreenItem[] {
   return [...filteredDestiny, ...filteredCommunity];
 }
 
+export function getPlatformIconUrl(platform: string, sourceUrl?: string): string {
+  const normalized = normalizePlatform(platform);
+  const file = PLATFORM_ICON_FILES[normalized];
+  if (!file) {
+    return DEFAULT_ICON_URL;
+  }
+  const baseUrl =
+    typeof sourceUrl === "string" && sourceUrl.trim().length > 0
+      ? sourceUrl.trim().replace(/\/[^/?#]+(?:[?#].*)?$/, "/icons")
+      : DEFAULT_PLATFORM_ICONS_BASE_URL;
+  return `${baseUrl}/${file}`;
+}
+
+export function formatAuthorName(item: BigscreenItem): string {
+  const label = item.isDestiny ? "Destiny" : item.channelName || item.id;
+  const platformLabel = getPlatformDisplayName(item.platform);
+  return `${label} · ${platformLabel}`;
+}
+
 export function formatBigscreenTitle(item: BigscreenItem): string {
   const platformLabel = getPlatformDisplayName(item.platform);
 
-  if (item.isDestiny) {
-    const prefix = item.supported
-      ? `[${platformLabel}]`
-      : `[${platformLabel} — Unsupported]`;
-    return item.title ? `${prefix} Destiny — ${item.title}` : `${prefix} Destiny`;
+  if (!item.supported) {
+    const label = item.isDestiny ? "Destiny" : item.channelName || item.id;
+    const titleSuffix = item.title ? ` — ${item.title}` : "";
+    return `[${platformLabel} — Unsupported] ${label}${titleSuffix}`;
   }
 
-  const label = item.channelName || item.id;
-  const prefix = item.supported ? `[${platformLabel}]` : `[${platformLabel} — Unsupported]`;
-  const titleSuffix = item.title ? ` — ${item.title}` : "";
-  return `${prefix} ${label}${titleSuffix}`;
+  if (item.isDestiny) {
+    return item.title || "Destiny";
+  }
+
+  return item.title || item.channelName || item.id;
 }
 
-export function toPlatformVideo(item: BigscreenItem, pluginId: string): PlatformVideo {
+export function toPlatformVideo(
+  item: BigscreenItem,
+  pluginId: string,
+  sourceUrl?: string
+): PlatformVideo {
   const thumbnailUrl = item.thumbnailUrl || getDefaultThumbnailUrl(item.platform, item.id);
-  const authorName = item.isDestiny ? "Destiny" : item.channelName || item.id;
   const authorIdValue = item.isDestiny ? "destiny" : `${item.platform}:${item.id}`;
 
   return new PlatformVideo({
@@ -489,9 +513,9 @@ export function toPlatformVideo(item: BigscreenItem, pluginId: string): Platform
     thumbnails: new Thumbnails([new Thumbnail(thumbnailUrl, 0)]),
     author: new PlatformAuthorLink(
       new PlatformID(PLATFORM_NAME, authorIdValue, pluginId),
-      authorName,
+      formatAuthorName(item),
       DGG_BIGSCREEN_URL,
-      DEFAULT_ICON_URL
+      getPlatformIconUrl(item.platform, sourceUrl)
     ),
     uploadDate: item.startedAt ?? Math.floor(Date.now() / 1000),
     duration: item.duration ?? 0,

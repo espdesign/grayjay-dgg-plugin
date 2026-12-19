@@ -103,7 +103,11 @@ describe("Grayjay plugin integration", () => {
     expect(p.isContentDetailsUrl(url)).toBe(true);
 
     const details = p.getContentDetails(url);
-    expect(details.name).toBe("[Twitch] Isaac");
+    expect(details.name).toBe("Isaac");
+    expect(details.author.name).toBe("Northernlion · Twitch");
+    expect(details.author.thumbnail).toBe(
+      "https://espdesign.github.io/grayjay-dgg-plugin/icons/twitch.png"
+    );
     expect(details.live?.url).toContain("usher.ttvnw.net/api/channel/hls/northernlion.m3u8");
 
     const chat = p.getLiveChatWindow(url);
@@ -268,15 +272,25 @@ describe("Grayjay plugin integration", () => {
       "https://www.destiny.gg/bigscreen#linkers/arealhumanbean",
       "https://www.destiny.gg/bigscreen#kick/naysgarden",
     ]);
-    expect(home.results[0].name).toBe("[Linkers] ARealHumanBean — ARealHumanBean's stream");
+    expect(home.results[0].name).toBe("ARealHumanBean's stream");
+    expect(home.results[0].author.name).toBe("ARealHumanBean · Linkers");
+    expect(home.results[0].author.thumbnail).toBe(
+      "https://espdesign.github.io/grayjay-dgg-plugin/icons/linkers.png"
+    );
     expect(home.results[0].viewCount).toBe(577);
-    expect(home.results[1].name).toBe(
-      "[Kick] NaysGarden — MORNING RECOVERY AND RESCUE SHOW SHOW!"
+    expect(home.results[1].name).toBe("MORNING RECOVERY AND RESCUE SHOW SHOW!");
+    expect(home.results[1].author.name).toBe("NaysGarden · Kick");
+    expect(home.results[1].author.thumbnail).toBe(
+      "https://espdesign.github.io/grayjay-dgg-plugin/icons/kick.png"
     );
     expect(home.results[1].viewCount).toBe(14);
 
     const details = p.getContentDetails("https://www.destiny.gg/bigscreen#linkers/arealhumanbean");
-    expect(details.name).toBe("[Linkers] ARealHumanBean's stream");
+    expect(details.name).toBe("ARealHumanBean's stream");
+    expect(details.author.name).toBe("ARealHumanBean · Linkers");
+    expect(details.author.thumbnail).toBe(
+      "https://espdesign.github.io/grayjay-dgg-plugin/icons/linkers.png"
+    );
     expect(details.viewCount).toBe(577);
     expect(details.isLive).toBe(true);
     expect(details.live?.url).toBe("https://live-r2.linkers.ooo/live/abc/gen/master.m3u8");

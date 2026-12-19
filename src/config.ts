@@ -11,6 +11,15 @@ export const VYNEER_EMBEDS_URL = "https://vyneer.me/tools/embeds?t=30";
 export const LINKERS_BOOTSTRAP_URL = "https://linkers.ooo/streaming/api/v1/bootstrap";
 
 export const DEFAULT_ICON_URL = "https://www.destiny.gg/favicon-192x192.png";
+export const DEFAULT_PLATFORM_ICONS_BASE_URL = "https://espdesign.github.io/grayjay-dgg-plugin/icons";
+export const PLATFORM_ICON_FILES: Record<string, string> = {
+  youtube: "youtube.png",
+  kick: "kick.png",
+  twitch: "twitch.png",
+  linkers: "linkers.png",
+  m3u8: "m3u8.png",
+  rumble: "rumble.png",
+};
 export const DEFAULT_BANNER_URL = "https://www.destiny.gg/bigscreen";
 
 export const SUPPORTED_PLATFORMS = ["youtube", "kick", "twitch", "linkers", "m3u8"] as const;

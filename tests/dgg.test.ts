@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   buildBigscreenFeed,
+  formatAuthorName,
   formatBigscreenTitle,
+  getPlatformIconUrl,
   matchesSearchQuery,
   parseDestinyStreamInfo,
   parseDggLiveEmbeds,
@@ -125,13 +127,34 @@ describe("dgg stream info and vyneer embeds", () => {
       "rumble:otherguy",
     ]);
 
-    expect(formatBigscreenTitle(homeFeed[0])).toBe("[YouTube] Destiny — Live Now");
+    expect(formatBigscreenTitle(homeFeed[0])).toBe("Live Now");
+    expect(formatAuthorName(homeFeed[0])).toBe("Destiny · YouTube");
     expect(homeFeed[0].dggChatters).toBe(1500);
-    expect(toPlatformVideo(homeFeed[0], "test-plugin").viewCount).toBe(1500);
+    const ytCard = toPlatformVideo(homeFeed[0], "test-plugin");
+    expect(ytCard.viewCount).toBe(1500);
+    expect(ytCard.author.name).toBe("Destiny · YouTube");
+    expect(ytCard.author.thumbnail).toBe(
+      "https://espdesign.github.io/grayjay-dgg-plugin/icons/youtube.png"
+    );
+
     expect(homeFeed[1].dggChatters).toBeUndefined();
-    expect(toPlatformVideo(homeFeed[1], "test-plugin").viewCount).toBe(2000);
+    const kickCard = toPlatformVideo(
+      homeFeed[1],
+      "test-plugin",
+      "https://espdesign.github.io/grayjay-dgg-plugin/staging/config.json"
+    );
+    expect(kickCard.viewCount).toBe(2000);
+    expect(kickCard.author.name).toBe("Destiny · Kick");
+    expect(kickCard.author.thumbnail).toBe(
+      "https://espdesign.github.io/grayjay-dgg-plugin/staging/icons/kick.png"
+    );
+
     expect(formatBigscreenTitle(homeFeed[3])).toBe("[Rumble — Unsupported] otherguy");
     expect(toPlatformVideo(homeFeed[3], "test-plugin").viewCount).toBe(12);
+    expect(getPlatformIconUrl("linkers")).toBe(
+      "https://espdesign.github.io/grayjay-dgg-plugin/icons/linkers.png"
+    );
+    expect(getPlatformIconUrl("unknownplatform")).toBe("https://www.destiny.gg/favicon-192x192.png");
 
     const searchFeed = buildBigscreenFeed({
       includeCommunity: true,
