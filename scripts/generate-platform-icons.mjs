@@ -106,7 +106,7 @@ function insideRect(x, y, left, top, right, bottom) {
 }
 
 function insideBadge(x, y) {
-  return insideRoundedRect(x, y, 4, 4, SIZE - 4, SIZE - 4, 28);
+  return insideRoundedRect(x, y, 0, 0, SIZE, SIZE, 28);
 }
 
 const WHITE = [255, 255, 255, 255];
@@ -115,8 +115,11 @@ const TRANSPARENT = [0, 0, 0, 0];
 const PLATFORM_RENDERERS = {
   youtube(x, y) {
     if (!insideBadge(x, y)) return TRANSPARENT;
-    if (insideTriangle(x, y, 48, 36, 48, 92, 92, 64)) return WHITE;
-    return [255, 0, 0, 255];
+    if (insideRoundedRect(x, y, 18, 32, 110, 96, 17)) {
+      if (insideTriangle(x, y, 54, 49, 54, 79, 82, 64)) return WHITE;
+      return [255, 0, 0, 255];
+    }
+    return [11, 14, 15, 255];
   },
 
   kick(x, y) {
