@@ -32,6 +32,8 @@ export function normalizePlatform(raw: string): string {
     case "twitch-vod":
     case "twitch-live":
       return "twitch";
+    case "linkers":
+      return "linkers";
     case "m3u8":
     case "hls":
       return "m3u8";

@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   buildBigscreenFeed,
+  formatAuthorName,
   formatBigscreenTitle,
+  getPlatformIconUrl,
   matchesSearchQuery,
   parseDestinyStreamInfo,
+  parseDggLiveEmbeds,
   parseVyneerEmbeds,
+  toPlatformVideo,
 } from "../src/dgg";
 import { installMockGrayjayGlobals } from "./mocks/grayjayRuntime";
 
@@ -123,8 +127,32 @@ describe("dgg stream info and vyneer embeds", () => {
       "rumble:otherguy",
     ]);
 
-    expect(formatBigscreenTitle(homeFeed[0])).toBe("[YouTube] Destiny — Live Now");
-    expect(formatBigscreenTitle(homeFeed[3])).toBe("[Rumble — Unsupported] otherguy (12 DGGers)");
+    expect(formatBigscreenTitle(homeFeed[0])).toBe("Live Now");
+    expect(formatAuthorName(homeFeed[0])).toBe("Destiny · YouTube");
+    expect(homeFeed[0].dggChatters).toBe(1500);
+    const ytCard = toPlatformVideo(homeFeed[0], "test-plugin");
+    expect(ytCard.viewCount).toBe(1500);
+    expect(ytCard.author.name).toBe("Destiny · YouTube");
+    expect(ytCard.author.thumbnail).toBe("https://espdesign.github.io/grayjay-dgg-plugin/icon.png");
+
+    expect(homeFeed[1].dggChatters).toBeUndefined();
+    const kickCard = toPlatformVideo(
+      homeFeed[1],
+      "test-plugin",
+      "https://espdesign.github.io/grayjay-dgg-plugin/staging/config.json"
+    );
+    expect(kickCard.viewCount).toBe(2000);
+    expect(kickCard.author.name).toBe("Destiny · Kick");
+    expect(kickCard.author.thumbnail).toBe(
+      "https://espdesign.github.io/grayjay-dgg-plugin/staging/icon.png"
+    );
+
+    expect(formatBigscreenTitle(homeFeed[3])).toBe("[Rumble — Unsupported] otherguy");
+    expect(toPlatformVideo(homeFeed[3], "test-plugin").viewCount).toBe(12);
+    expect(getPlatformIconUrl("linkers")).toBe(
+      "https://espdesign.github.io/grayjay-dgg-plugin/icons/linkers.png"
+    );
+    expect(getPlatformIconUrl("unknownplatform")).toBe("https://www.destiny.gg/favicon-192x192.png");
 
     const searchFeed = buildBigscreenFeed({
       includeCommunity: true,
@@ -155,5 +183,125 @@ describe("dgg stream info and vyneer embeds", () => {
     });
     expect(feed).toHaveLength(1);
     expect(feed[0].id).toBe("fallback");
+  });
+
+  it("parses dggApi:embeds payload with rich metadata, deduplicates, and sorts by DGG chatters", () => {
+    const items = parseDggLiveEmbeds([
+      {
+        platform: "kick",
+        id: "naysgarden",
+        count: 14,
+        mediaItem: {
+          identifier: { platform: "kick", mediaId: "naysgarden" },
+          metadata: {
+            previewUrl: "https://web.kick.com/api/v1/channels/3159519/thumbnail.jpeg?height=720",
+            displayName: "NaysGarden",
+            title: "MORNING RECOVERY AND RESCUE SHOW SHOW!",
+            createdDate: "2026-12-19T11:06:21+00:00",
+            live: true,
+            viewers: 17,
+          },
+        },
+      },
+      {
+        platform: "linkers",
+        id: "arealhumanbean",
+        count: 500,
+        mediaItem: {
+          identifier: { platform: "linkers", mediaId: "arealhumanbean" },
+          metadata: {
+            previewUrl: null,
+            displayName: "ARealHumanBean",
+            title: "ARealHumanBean's stream",
+            createdDate: null,
+            live: true,
+            viewers: 986,
+          },
+        },
+      },
+      {
+        platform: "linkers",
+        id: "ARealHumanBean",
+        count: 77,
+      },
+    ]);
+
+    expect(items).toHaveLength(2);
+    expect(items[0].platform).toBe("linkers");
+    expect(items[0].id).toBe("arealhumanbean");
+    expect(items[0].channelName).toBe("ARealHumanBean");
+    expect(items[0].title).toBe("ARealHumanBean's stream");
+    expect(items[0].viewers).toBe(986);
+    expect(items[0].dggChatters).toBe(577);
+    expect(items[0].supported).toBe(true);
+    expect(items[0].url).toBe("https://www.destiny.gg/bigscreen#linkers/arealhumanbean");
+
+    expect(items[1].platform).toBe("kick");
+    expect(items[1].id).toBe("naysgarden");
+    expect(items[1].channelName).toBe("NaysGarden");
+    expect(items[1].title).toBe("MORNING RECOVERY AND RESCUE SHOW SHOW!");
+    expect(items[1].thumbnailUrl).toBe(
+      "https://web.kick.com/api/v1/channels/3159519/thumbnail.jpeg?height=720"
+    );
+    expect(items[1].viewers).toBe(17);
+    expect(items[1].dggChatters).toBe(14);
+    expect(items[1].supported).toBe(true);
+  });
+
+  it("prefers liveEmbeds over Vyneer and falls back to Vyneer when liveEmbeds is null", () => {
+    const calledUrls: string[] = [];
+    installMockGrayjayGlobals((_method, url) => {
+      calledUrls.push(url);
+      if (url.includes("destiny.gg/api/info/stream")) {
+        return { isOk: true, code: 200, body: JSON.stringify({ data: { streams: {} } }) };
+      }
+      if (url.includes("vyneer.me/tools/embeds")) {
+        return {
+          isOk: true,
+          code: 200,
+          body: JSON.stringify([{ link: "youtube/fallback123", count: 10 }]),
+        };
+      }
+      return { isOk: false, code: 404, body: "" };
+    });
+
+    const liveEmbeds = parseDggLiveEmbeds([
+      {
+        platform: "linkers",
+        id: "arealhumanbean",
+        count: 577,
+        mediaItem: {
+          identifier: { platform: "linkers", mediaId: "arealhumanbean" },
+          metadata: { displayName: "ARealHumanBean", title: "Live Stream", viewers: 986 },
+        },
+      },
+    ]);
+
+    const fromLive = buildBigscreenFeed({
+      includeCommunity: true,
+      minChatters: 5,
+      showUnsupported: true,
+      liveEmbeds,
+    });
+    expect(fromLive.map((i) => `${i.platform}:${i.id}`)).toEqual(["linkers:arealhumanbean"]);
+    expect(calledUrls.some((u) => u.includes("vyneer.me"))).toBe(false);
+
+    const fromEmptyLive = buildBigscreenFeed({
+      includeCommunity: true,
+      minChatters: 5,
+      showUnsupported: true,
+      liveEmbeds: [],
+    });
+    expect(fromEmptyLive).toEqual([]);
+    expect(calledUrls.some((u) => u.includes("vyneer.me"))).toBe(false);
+
+    const fromFallback = buildBigscreenFeed({
+      includeCommunity: true,
+      minChatters: 5,
+      showUnsupported: true,
+      liveEmbeds: null,
+    });
+    expect(fromFallback.map((i) => `${i.platform}:${i.id}`)).toEqual(["youtube:fallback123"]);
+    expect(calledUrls.some((u) => u.includes("vyneer.me"))).toBe(true);
   });
 });

@@ -25,6 +25,7 @@ describe("url helpers", () => {
     expect(isPlatformSupported("youtube")).toBe(true);
     expect(isPlatformSupported("kick")).toBe(true);
     expect(isPlatformSupported("twitch")).toBe(true);
+    expect(isPlatformSupported("linkers")).toBe(true);
     expect(isPlatformSupported("m3u8")).toBe(true);
     expect(isPlatformSupported("hls")).toBe(true);
     expect(isPlatformSupported("rumble")).toBe(false);
@@ -36,6 +37,7 @@ describe("url helpers", () => {
     expect(getPlatformDisplayName("m3u8")).toBe("HLS");
     expect(getPlatformDisplayName("rumble")).toBe("Rumble");
     expect(getPlatformDisplayName("kick")).toBe("Kick");
+    expect(getPlatformDisplayName("linkers")).toBe("Linkers");
     expect(getPlatformDisplayName("peertube")).toBe("Peertube");
   });
 
@@ -72,6 +74,14 @@ describe("url helpers", () => {
       rawPlatform: "kick",
       id: "destiny",
       canonicalUrl: "https://www.destiny.gg/bigscreen#kick/destiny",
+    });
+
+    expect(parseBigscreenUrl("https://www.destiny.gg/bigscreen#linkers/arealhumanbean")).toEqual({
+      isPrimaryDestiny: false,
+      platform: "linkers",
+      rawPlatform: "linkers",
+      id: "arealhumanbean",
+      canonicalUrl: "https://www.destiny.gg/bigscreen#linkers/arealhumanbean",
     });
   });
 

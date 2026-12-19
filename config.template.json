@@ -7,7 +7,7 @@
   "sourceUrl": "https://espdesign.github.io/grayjay-dgg-plugin/config.json",
   "repositoryUrl": "https://github.com/espdesign/grayjay-dgg-plugin",
   "scriptUrl": "./script.js",
-  "version": 6,
+  "version": 7,
   "iconUrl": "./icon.png",
   "id": "b6d9f12c-84a3-4e2e-9d1a-5f20c3e7a489",
   "scriptSignature": "",
@@ -21,6 +21,8 @@
     "destiny.gg",
     "live.destiny.gg",
     "vyneer.me",
+    "linkers.ooo",
+    "live-r2.linkers.ooo",
     "www.youtube.com",
     "youtube.com",
     "youtu.be",
@@ -51,12 +53,12 @@
       "name": "Minimum DGG Chatters (Home)",
       "description": "Minimum DGG chatters watching an embed to show it in the Home feed (Search always shows all active embeds).",
       "type": "Text",
-      "default": "5"
+      "default": "1"
     },
     {
       "variable": "showCommunityEmbeds",
       "name": "Show Community Embeds",
-      "description": "Show active community embeds from Vyneer below Destiny's streams in the Home feed.",
+      "description": "Show active community embeds from Destiny.gg live embeds (with Vyneer fallback) below Destiny's streams in the Home feed.",
       "type": "Boolean",
       "default": "true"
     },
@@ -69,6 +71,11 @@
     }
   ],
   "changelog": {
+    "7": [
+      "Use live.destiny.gg WebSocket dggApi:embeds feed for active community embeds (with Vyneer fallback)",
+      "Add Linkers (linkers.ooo) HLS playback support and allowlist Linkers hosts",
+      "Keep a strong reference to WebSocket handlers so Grayjay V8 GC does not drop messages"
+    ],
     "6": [
       "Initial public beta release hosted on GitHub Pages with RSA signing",
       "Destiny multistream cards (YouTube, Kick) and active Vyneer community embeds",

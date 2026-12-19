@@ -1,8 +1,10 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import esbuild from "esbuild";
 import QRCode from "qrcode";
 import { generateIconPng } from "./generate-icon.mjs";
+import { generatePlatformIcons } from "./generate-platform-icons.mjs";
 
 function getArgValue(flag) {
   const prefix = `${flag}=`;
@@ -24,6 +26,7 @@ const versionOverride =
     : undefined;
 
 const iconSrc = path.join(rootDir, "assets", "icon.png");
+const platformIconsSrcDir = path.join(rootDir, "assets", "icons");
 const configTemplatePath = path.join(rootDir, "config.template.json");
 const pageTemplatePath = path.join(rootDir, "pages", "index.html");
 const packageJsonPath = path.join(rootDir, "package.json");
@@ -36,6 +39,17 @@ async function copyStaticAssets() {
     generateIconPng(iconSrc);
   }
   fs.copyFileSync(iconSrc, path.join(distDir, "icon.png"));
+
+  if (!fs.existsSync(platformIconsSrcDir)) {
+    generatePlatformIcons(platformIconsSrcDir);
+  }
+  const iconsDestDir = path.join(distDir, "icons");
+  fs.mkdirSync(iconsDestDir, { recursive: true });
+  for (const file of fs.readdirSync(platformIconsSrcDir)) {
+    if (file.endsWith(".png")) {
+      fs.copyFileSync(path.join(platformIconsSrcDir, file), path.join(iconsDestDir, file));
+    }
+  }
 
   const template = fs.readFileSync(configTemplatePath, "utf8");
   const config = JSON.parse(template);
@@ -80,6 +94,15 @@ async function copyStaticAssets() {
   }
 }
 
+const templateConfigForDefine = JSON.parse(fs.readFileSync(configTemplatePath, "utf8"));
+const baseSourceUrl = String(templateConfigForDefine.sourceUrl || "").replace(
+  /\/config\.json$/,
+  channel === "staging" ? "/staging" : ""
+);
+const iconHash = fs.existsSync(iconSrc)
+  ? crypto.createHash("sha256").update(fs.readFileSync(iconSrc)).digest("hex").slice(0, 8)
+  : "";
+
 const buildOptions = {
   entryPoints: [path.join(rootDir, "src", "index.ts")],
   bundle: true,
@@ -90,6 +113,13 @@ const buildOptions = {
   charset: "utf8",
   logLevel: "info",
   legalComments: "none",
+  define: {
+    __DEFAULT_PLUGIN_ICON_URL__: JSON.stringify(
+      iconHash ? `${baseSourceUrl}/icon.png?v=${iconHash}` : `${baseSourceUrl}/icon.png`
+    ),
+    __DEFAULT_PLATFORM_ICONS_BASE_URL__: JSON.stringify(`${baseSourceUrl}/icons`),
+    __PLUGIN_ICON_VERSION__: JSON.stringify(iconHash),
+  },
 };
 
 export async function buildOnce() {

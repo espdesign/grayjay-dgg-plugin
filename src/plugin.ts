@@ -1,6 +1,5 @@
 import {
   DEFAULT_BANNER_URL,
-  DEFAULT_ICON_URL,
   DEFAULT_PLUGIN_ID,
   DEFAULT_SETTINGS,
   DGG_BASE_URL,
@@ -17,6 +16,7 @@ import {
   buildBigscreenFeed,
   fetchDestinyStreams,
   getDefaultThumbnailUrl,
+  getPluginIconUrl,
   matchesSearchQuery,
   toPlatformVideo,
 } from "./dgg";
@@ -48,6 +48,10 @@ export function createPluginSource(): PluginSource {
     return state.config?.id || (typeof plugin !== "undefined" ? plugin?.config?.id : undefined) || DEFAULT_PLUGIN_ID;
   }
 
+  function getSourceUrl(): string | undefined {
+    return state.config?.sourceUrl || (typeof plugin !== "undefined" ? plugin?.config?.sourceUrl : undefined);
+  }
+
   function getEffectiveSettings(): PluginSettings {
     if (typeof plugin !== "undefined" && plugin?.settings && Object.keys(plugin.settings).length > 0) {
       return parseSettings(plugin.settings);
@@ -59,6 +63,7 @@ export function createPluginSource(): PluginSource {
     enable(conf?: PluginConfig, settings?: Record<string, unknown>, _savedState?: string): void {
       state.config = conf ?? null;
       state.settings = parseSettings(settings);
+      watching.connect();
       safeLog(
         `Enabled ${PLATFORM_NAME} plugin v${PLUGIN_VERSION} (config v${conf?.version ?? "?"}, minChatters=${state.settings.minChatters}).`
       );
@@ -74,15 +79,19 @@ export function createPluginSource(): PluginSource {
     },
 
     getHome(): VideoPager {
+      watching.connect();
       const settings = getEffectiveSettings();
       const items = buildBigscreenFeed({
         includeCommunity: settings.showCommunityEmbeds,
         minChatters: settings.minChatters,
         showUnsupported: settings.showUnsupportedPlatforms,
+        liveEmbeds: watching.getLiveEmbeds(),
+        liveDestinyStreams: watching.getLiveDestinyStreams(),
       });
 
       const pluginId = getPluginId();
-      const videos = items.map((item) => toPlatformVideo(item, pluginId));
+      const sourceUrl = getSourceUrl();
+      const videos = items.map((item) => toPlatformVideo(item, pluginId, sourceUrl));
       return new VideoPager(videos, false);
     },
 
@@ -99,18 +108,22 @@ export function createPluginSource(): PluginSource {
     },
 
     search(query: string): VideoPager {
+      watching.connect();
       const settings = getEffectiveSettings();
       // Search always includes ALL active embeds regardless of the Home chatter threshold.
       const items = buildBigscreenFeed({
         includeCommunity: true,
         minChatters: 0,
         showUnsupported: settings.showUnsupportedPlatforms,
+        liveEmbeds: watching.getLiveEmbeds(),
+        liveDestinyStreams: watching.getLiveDestinyStreams(),
       });
 
       const pluginId = getPluginId();
+      const sourceUrl = getSourceUrl();
       const matches = items
         .filter((item) => matchesSearchQuery(item, query || ""))
-        .map((item) => toPlatformVideo(item, pluginId));
+        .map((item) => toPlatformVideo(item, pluginId, sourceUrl));
 
       return new VideoPager(matches, false);
     },
@@ -123,7 +136,7 @@ export function createPluginSource(): PluginSource {
       return new PlatformChannel({
         id: new PlatformID(PLATFORM_NAME, "destinygg-bigscreen", getPluginId()),
         name: "Destiny.gg Bigscreen",
-        thumbnail: DEFAULT_ICON_URL,
+        thumbnail: getPluginIconUrl(getSourceUrl()),
         banner: DEFAULT_BANNER_URL,
         subscribers: 0,
         description:
@@ -172,6 +185,19 @@ export function createPluginSource(): PluginSource {
         throwScriptError(
           `Platform "${label}" is not supported yet. Open it on the web: ${canonicalUrl}`
         );
+      }
+
+      const liveEmbeds = watching.getLiveEmbeds();
+      if (liveEmbeds) {
+        const targetIdLower = targetId.toLowerCase();
+        const liveMatch = liveEmbeds.find(
+          (i) => i.platform === targetPlatform && i.id.toLowerCase() === targetIdLower
+        );
+        if (!matchingItem) {
+          matchingItem = liveMatch;
+        } else if (liveMatch && typeof liveMatch.dggChatters === "number") {
+          matchingItem = { ...matchingItem, dggChatters: liveMatch.dggChatters };
+        }
       }
 
       const extracted = extractEmbedStream(targetPlatform, targetId, matchingItem);
@@ -237,17 +263,17 @@ export function createPluginSource(): PluginSource {
 
       return new PlatformVideoDetails({
         id: new PlatformID(PLATFORM_NAME, `${targetPlatform}:${targetId}`, pluginId),
-        name: `[${platformLabel}] ${extracted.title}`,
+        name: extracted.title,
         thumbnails: new Thumbnails([new Thumbnail(thumbnailUrl, 0)]),
         author: new PlatformAuthorLink(
           new PlatformID(PLATFORM_NAME, `${targetPlatform}:${targetId}:author`, pluginId),
-          extracted.authorName,
+          `${extracted.authorName} · ${platformLabel}`,
           DGG_BIGSCREEN_URL,
-          extracted.authorAvatar || DEFAULT_ICON_URL
+          getPluginIconUrl(getSourceUrl())
         ),
         uploadDate: matchingItem?.startedAt ?? Math.floor(Date.now() / 1000),
         duration: extracted.duration,
-        viewCount: extracted.viewCount,
+        viewCount: matchingItem?.dggChatters ?? extracted.viewCount,
         url: canonicalUrl,
         isLive: extracted.isLive,
         description,

@@ -1,6 +1,6 @@
 {
   "name": "grayjay-dgg-plugin",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "description": "Grayjay source plugin for Destiny.gg Bigscreen (Destiny's livestreams, active community embeds, and integrated DGG chat).",
   "type": "module",

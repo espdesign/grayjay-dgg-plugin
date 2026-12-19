@@ -1,9 +1,13 @@
 import {
   DEFAULT_ICON_URL,
+  DEFAULT_PLATFORM_ICONS_BASE_URL,
+  DEFAULT_PLUGIN_ICON_URL,
   DESTINY_PLATFORM_PRIORITY,
   DGG_BIGSCREEN_URL,
   DGG_STREAM_INFO_URL,
+  PLATFORM_ICON_FILES,
   PLATFORM_NAME,
+  PLUGIN_ICON_VERSION,
   VYNEER_EMBEDS_URL,
   safeLog,
   throwScriptError,
@@ -35,6 +39,8 @@ export interface BuildFeedOptions {
   includeCommunity: boolean;
   minChatters: number;
   showUnsupported: boolean;
+  liveEmbeds?: BigscreenItem[] | null;
+  liveDestinyStreams?: BigscreenItem[] | null;
 }
 
 interface RawStreamEntry {
@@ -278,6 +284,95 @@ export function parseVyneerEmbeds(payload: unknown): BigscreenItem[] {
   return Array.from(deduped.values()).sort((a, b) => (b.dggChatters ?? 0) - (a.dggChatters ?? 0));
 }
 
+interface RawDggLiveEmbed {
+  platform?: string;
+  id?: string | number;
+  count?: number | string;
+  mediaItem?: {
+    identifier?: {
+      platform?: string;
+      mediaId?: string;
+    };
+    metadata?: {
+      previewUrl?: string | null;
+      displayName?: string | null;
+      title?: string | null;
+      createdDate?: string | number | null;
+      live?: boolean | null;
+      viewers?: number | string | null;
+    };
+  };
+}
+
+export function parseDggLiveEmbeds(payload: unknown): BigscreenItem[] {
+  let list: unknown[] = [];
+  if (Array.isArray(payload)) {
+    list = payload;
+  } else if (payload && typeof payload === "object") {
+    const obj = payload as Record<string, unknown>;
+    if (Array.isArray(obj.data)) list = obj.data;
+    else if (Array.isArray(obj.embeds)) list = obj.embeds;
+  }
+
+  const deduped = new Map<string, BigscreenItem>();
+  for (const raw of list) {
+    if (!raw || typeof raw !== "object") continue;
+    const entry = raw as RawDggLiveEmbed;
+    const identifier = entry.mediaItem?.identifier;
+    const metadata = entry.mediaItem?.metadata;
+
+    const rawPlatform =
+      (typeof identifier?.platform === "string" && identifier.platform) ||
+      (typeof entry.platform === "string" && entry.platform) ||
+      "";
+    const platform = normalizePlatform(rawPlatform);
+    const id = (
+      (typeof identifier?.mediaId === "string" && identifier.mediaId) ||
+      (entry.id !== undefined && entry.id !== null ? String(entry.id) : "")
+    ).trim();
+
+    if (!platform || !id) continue;
+
+    const count = toPositiveNumber(entry.count) ?? 0;
+    const key = `${platform}:${id.toLowerCase()}`;
+    const existing = deduped.get(key);
+    if (existing) {
+      existing.dggChatters = (existing.dggChatters ?? 0) + count;
+      continue;
+    }
+
+    const channelName =
+      typeof metadata?.displayName === "string" && metadata.displayName.trim()
+        ? metadata.displayName.trim()
+        : id;
+    const title =
+      typeof metadata?.title === "string" && metadata.title.trim()
+        ? metadata.title.trim()
+        : undefined;
+    const thumbnailUrl =
+      typeof metadata?.previewUrl === "string" && metadata.previewUrl.trim()
+        ? metadata.previewUrl.trim()
+        : getDefaultThumbnailUrl(platform, id);
+
+    deduped.set(key, {
+      platform,
+      id,
+      supported: isPlatformSupported(platform),
+      isDestiny: false,
+      title,
+      channelName,
+      thumbnailUrl,
+      viewers: toPositiveNumber(metadata?.viewers),
+      dggChatters: count,
+      startedAt: toUnixSeconds(metadata?.createdDate),
+      duration: 0,
+      url: buildBigscreenUrl(platform, id),
+    });
+  }
+
+  return Array.from(deduped.values()).sort((a, b) => (b.dggChatters ?? 0) - (a.dggChatters ?? 0));
+}
+
 export function fetchDestinyStreams(): BigscreenItem[] {
   const response = http.GET(DGG_STREAM_INFO_URL, { Accept: "application/json" }, false);
   if (!response.isOk) {
@@ -315,16 +410,24 @@ export function buildBigscreenFeed(options: BuildFeedOptions): BigscreenItem[] {
   try {
     destinyItems = fetchDestinyStreams();
   } catch (err) {
-    destinyError = err;
+    if (options.liveDestinyStreams != null) {
+      destinyItems = options.liveDestinyStreams;
+    } else {
+      destinyError = err;
+    }
     safeLog(`Destiny stream fetch failed: ${err instanceof Error ? err.message : String(err)}`);
   }
 
   if (options.includeCommunity) {
-    try {
-      communityItems = fetchCommunityEmbeds();
-    } catch (err) {
-      communityError = err;
-      safeLog(`Vyneer embeds fetch failed: ${err instanceof Error ? err.message : String(err)}`);
+    if (options.liveEmbeds != null) {
+      communityItems = options.liveEmbeds;
+    } else {
+      try {
+        communityItems = fetchCommunityEmbeds();
+      } catch (err) {
+        communityError = err;
+        safeLog(`Vyneer embeds fetch failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
     }
   }
 
@@ -333,7 +436,20 @@ export function buildBigscreenFeed(options: BuildFeedOptions): BigscreenItem[] {
     throwScriptError(`Could not load Destiny.gg Bigscreen feeds: ${msg}`);
   }
 
-  const destinyKeys = new Set(destinyItems.map((i) => `${i.platform}:${i.id.toLowerCase()}`));
+  const communityByKey = new Map<string, BigscreenItem>();
+  for (const item of communityItems) {
+    communityByKey.set(`${item.platform}:${item.id.toLowerCase()}`, item);
+  }
+
+  const mergedDestiny = destinyItems.map((item) => {
+    const match = communityByKey.get(`${item.platform}:${item.id.toLowerCase()}`);
+    if (match && typeof match.dggChatters === "number") {
+      return { ...item, dggChatters: match.dggChatters };
+    }
+    return item;
+  });
+
+  const destinyKeys = new Set(mergedDestiny.map((i) => `${i.platform}:${i.id.toLowerCase()}`));
 
   const filteredCommunity = communityItems.filter((item) => {
     const key = `${item.platform}:${item.id.toLowerCase()}`;
@@ -344,35 +460,61 @@ export function buildBigscreenFeed(options: BuildFeedOptions): BigscreenItem[] {
   });
 
   const filteredDestiny = options.showUnsupported
-    ? destinyItems
-    : destinyItems.filter((item) => item.supported);
+    ? mergedDestiny
+    : mergedDestiny.filter((item) => item.supported);
 
   return [...filteredDestiny, ...filteredCommunity];
+}
+
+export function getPluginIconUrl(sourceUrl?: string): string {
+  const versionSuffix = PLUGIN_ICON_VERSION ? `?v=${PLUGIN_ICON_VERSION}` : "";
+  if (typeof sourceUrl === "string" && sourceUrl.trim().length > 0) {
+    return sourceUrl.trim().replace(/\/[^/?#]+(?:[?#].*)?$/, `/icon.png${versionSuffix}`);
+  }
+  return DEFAULT_PLUGIN_ICON_URL;
+}
+
+export function getPlatformIconUrl(platform: string, sourceUrl?: string): string {
+  const normalized = normalizePlatform(platform);
+  const file = PLATFORM_ICON_FILES[normalized];
+  if (!file) {
+    return DEFAULT_ICON_URL;
+  }
+  const baseUrl =
+    typeof sourceUrl === "string" && sourceUrl.trim().length > 0
+      ? sourceUrl.trim().replace(/\/[^/?#]+(?:[?#].*)?$/, "/icons")
+      : DEFAULT_PLATFORM_ICONS_BASE_URL;
+  return `${baseUrl}/${file}`;
+}
+
+export function formatAuthorName(item: BigscreenItem): string {
+  const label = item.isDestiny ? "Destiny" : item.channelName || item.id;
+  const platformLabel = getPlatformDisplayName(item.platform);
+  return `${label} · ${platformLabel}`;
 }
 
 export function formatBigscreenTitle(item: BigscreenItem): string {
   const platformLabel = getPlatformDisplayName(item.platform);
 
-  if (item.isDestiny) {
-    const prefix = item.supported
-      ? `[${platformLabel}]`
-      : `[${platformLabel} — Unsupported]`;
-    return item.title ? `${prefix} Destiny — ${item.title}` : `${prefix} Destiny`;
+  if (!item.supported) {
+    const label = item.isDestiny ? "Destiny" : item.channelName || item.id;
+    const titleSuffix = item.title ? ` — ${item.title}` : "";
+    return `[${platformLabel} — Unsupported] ${label}${titleSuffix}`;
   }
 
-  const chatterSuffix =
-    typeof item.dggChatters === "number"
-      ? ` (${item.dggChatters} ${item.dggChatters === 1 ? "DGGer" : "DGGers"})`
-      : "";
-  const label = item.channelName || item.id;
-  const prefix = item.supported ? `[${platformLabel}]` : `[${platformLabel} — Unsupported]`;
-  const titleSuffix = item.title ? ` — ${item.title}` : "";
-  return `${prefix} ${label}${chatterSuffix}${titleSuffix}`;
+  if (item.isDestiny) {
+    return item.title || "Destiny";
+  }
+
+  return item.title || item.channelName || item.id;
 }
 
-export function toPlatformVideo(item: BigscreenItem, pluginId: string): PlatformVideo {
+export function toPlatformVideo(
+  item: BigscreenItem,
+  pluginId: string,
+  sourceUrl?: string
+): PlatformVideo {
   const thumbnailUrl = item.thumbnailUrl || getDefaultThumbnailUrl(item.platform, item.id);
-  const authorName = item.isDestiny ? "Destiny" : item.channelName || item.id;
   const authorIdValue = item.isDestiny ? "destiny" : `${item.platform}:${item.id}`;
 
   return new PlatformVideo({
@@ -381,13 +523,13 @@ export function toPlatformVideo(item: BigscreenItem, pluginId: string): Platform
     thumbnails: new Thumbnails([new Thumbnail(thumbnailUrl, 0)]),
     author: new PlatformAuthorLink(
       new PlatformID(PLATFORM_NAME, authorIdValue, pluginId),
-      authorName,
+      formatAuthorName(item),
       DGG_BIGSCREEN_URL,
-      DEFAULT_ICON_URL
+      getPluginIconUrl(sourceUrl)
     ),
     uploadDate: item.startedAt ?? Math.floor(Date.now() / 1000),
     duration: item.duration ?? 0,
-    viewCount: item.viewers ?? item.dggChatters ?? 0,
+    viewCount: item.dggChatters ?? item.viewers ?? 0,
     url: item.url,
     isLive: true,
   });
