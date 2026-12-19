@@ -1,6 +1,7 @@
 import {
   DEFAULT_ICON_URL,
   DEFAULT_PLATFORM_ICONS_BASE_URL,
+  DEFAULT_PLUGIN_ICON_URL,
   DESTINY_PLATFORM_PRIORITY,
   DGG_BIGSCREEN_URL,
   DGG_STREAM_INFO_URL,
@@ -464,6 +465,13 @@ export function buildBigscreenFeed(options: BuildFeedOptions): BigscreenItem[] {
   return [...filteredDestiny, ...filteredCommunity];
 }
 
+export function getPluginIconUrl(sourceUrl?: string): string {
+  if (typeof sourceUrl === "string" && sourceUrl.trim().length > 0) {
+    return sourceUrl.trim().replace(/\/[^/?#]+(?:[?#].*)?$/, "/icon.png");
+  }
+  return DEFAULT_PLUGIN_ICON_URL;
+}
+
 export function getPlatformIconUrl(platform: string, sourceUrl?: string): string {
   const normalized = normalizePlatform(platform);
   const file = PLATFORM_ICON_FILES[normalized];
@@ -515,7 +523,7 @@ export function toPlatformVideo(
       new PlatformID(PLATFORM_NAME, authorIdValue, pluginId),
       formatAuthorName(item),
       DGG_BIGSCREEN_URL,
-      getPlatformIconUrl(item.platform, sourceUrl)
+      getPluginIconUrl(sourceUrl)
     ),
     uploadDate: item.startedAt ?? Math.floor(Date.now() / 1000),
     duration: item.duration ?? 0,

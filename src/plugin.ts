@@ -1,6 +1,5 @@
 import {
   DEFAULT_BANNER_URL,
-  DEFAULT_ICON_URL,
   DEFAULT_PLUGIN_ID,
   DEFAULT_SETTINGS,
   DGG_BASE_URL,
@@ -17,7 +16,7 @@ import {
   buildBigscreenFeed,
   fetchDestinyStreams,
   getDefaultThumbnailUrl,
-  getPlatformIconUrl,
+  getPluginIconUrl,
   matchesSearchQuery,
   toPlatformVideo,
 } from "./dgg";
@@ -137,7 +136,7 @@ export function createPluginSource(): PluginSource {
       return new PlatformChannel({
         id: new PlatformID(PLATFORM_NAME, "destinygg-bigscreen", getPluginId()),
         name: "Destiny.gg Bigscreen",
-        thumbnail: DEFAULT_ICON_URL,
+        thumbnail: getPluginIconUrl(getSourceUrl()),
         banner: DEFAULT_BANNER_URL,
         subscribers: 0,
         description:
@@ -270,7 +269,7 @@ export function createPluginSource(): PluginSource {
           new PlatformID(PLATFORM_NAME, `${targetPlatform}:${targetId}:author`, pluginId),
           `${extracted.authorName} · ${platformLabel}`,
           DGG_BIGSCREEN_URL,
-          getPlatformIconUrl(targetPlatform, getSourceUrl())
+          getPluginIconUrl(getSourceUrl())
         ),
         uploadDate: matchingItem?.startedAt ?? Math.floor(Date.now() / 1000),
         duration: extracted.duration,

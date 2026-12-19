@@ -32,7 +32,7 @@
 
 - **Destiny multistream cards** — Pulls live stream status from `https://www.destiny.gg/api/info/stream` (with WebSocket `dggApi:streamInfo` fallback) and pins each active platform as its own card so you can switch embeds just like on Bigscreen.
 - **Live community embeds** — Connects to `wss://live.destiny.gg` for the live `dggApi:embeds` feed (falling back to `https://vyneer.me/tools/embeds` if not yet received), sorted by active DGG chatters and deduplicated against Destiny's pinned streams.
-- **Clean cards & DGG chatter counts** — Stream titles stay clean (no platform or chatter-count clutter), the author line displays `Channel · Platform` with per-platform icons (`assets/icons/`), and Grayjay's live count shows active DGG chatters (falling back to platform viewers when unavailable).
+- **Clean cards & DGG chatter counts** — Stream titles stay clean (no platform or chatter-count clutter), the author line displays `Channel · Platform` with the `dggL` plugin icon (so DGG Bigscreen cards stand out cleanly in a mixed Home feed), and Grayjay's live count shows active DGG chatters (falling back to platform viewers when unavailable).
 - **Unsupported platforms stay visible** — Active embeds from unsupported platforms are still shown with a `[Platform — Unsupported]` prefix and an actionable Bigscreen web link if opened.
 - **Search all active embeds** — Home respects your minimum DGG chatter threshold (default `1`), while Search always queries across **all** active Bigscreen embeds.
 - **Direct Bigscreen URLs** — Open or paste `https://www.destiny.gg/bigscreen` (resolves Destiny's primary live stream) or `https://www.destiny.gg/bigscreen#<platform>/<id>` directly in Grayjay.

@@ -11,6 +11,7 @@ export const VYNEER_EMBEDS_URL = "https://vyneer.me/tools/embeds?t=30";
 export const LINKERS_BOOTSTRAP_URL = "https://linkers.ooo/streaming/api/v1/bootstrap";
 
 export const DEFAULT_ICON_URL = "https://www.destiny.gg/favicon-192x192.png";
+export const DEFAULT_PLUGIN_ICON_URL = "https://espdesign.github.io/grayjay-dgg-plugin/icon.png";
 export const DEFAULT_PLATFORM_ICONS_BASE_URL = "https://espdesign.github.io/grayjay-dgg-plugin/icons";
 export const PLATFORM_ICON_FILES: Record<string, string> = {
   youtube: "youtube.png",

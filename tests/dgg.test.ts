@@ -133,9 +133,7 @@ describe("dgg stream info and vyneer embeds", () => {
     const ytCard = toPlatformVideo(homeFeed[0], "test-plugin");
     expect(ytCard.viewCount).toBe(1500);
     expect(ytCard.author.name).toBe("Destiny · YouTube");
-    expect(ytCard.author.thumbnail).toBe(
-      "https://espdesign.github.io/grayjay-dgg-plugin/icons/youtube.png"
-    );
+    expect(ytCard.author.thumbnail).toBe("https://espdesign.github.io/grayjay-dgg-plugin/icon.png");
 
     expect(homeFeed[1].dggChatters).toBeUndefined();
     const kickCard = toPlatformVideo(
@@ -146,7 +144,7 @@ describe("dgg stream info and vyneer embeds", () => {
     expect(kickCard.viewCount).toBe(2000);
     expect(kickCard.author.name).toBe("Destiny · Kick");
     expect(kickCard.author.thumbnail).toBe(
-      "https://espdesign.github.io/grayjay-dgg-plugin/staging/icons/kick.png"
+      "https://espdesign.github.io/grayjay-dgg-plugin/staging/icon.png"
     );
 
     expect(formatBigscreenTitle(homeFeed[3])).toBe("[Rumble — Unsupported] otherguy");
