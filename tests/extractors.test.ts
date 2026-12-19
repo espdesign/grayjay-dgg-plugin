@@ -177,6 +177,91 @@ describe("stream extractors", () => {
     expect(() => extractEmbedStream("m3u8", "not-a-url")).toThrow(/Invalid HLS stream URL/i);
   });
 
+  it("extracts Linkers HLS stream and handles reconnecting, offline, and 404 states", () => {
+    installMockGrayjayGlobals((_method, url) => {
+      if (url.includes("channel=arealhumanbean")) {
+        return {
+          isOk: true,
+          code: 200,
+          body: JSON.stringify({
+            channel: {
+              id: "17f31294-717d-4d1d-87fe-15afa21e29d8",
+              name: "ARealHumanBean",
+              slug: "arealhumanbean",
+              title: "ARealHumanBean's stream",
+              description: "Movie night",
+              state: "live",
+              viewerCount: 966,
+              playback: {
+                url: "https://live-r2.linkers.ooo/live/abc/gen/master.m3u8",
+                protocol: "hls",
+              },
+            },
+          }),
+        };
+      }
+      if (url.includes("channel=reconnectinguser")) {
+        return {
+          isOk: true,
+          code: 200,
+          body: JSON.stringify({
+            channel: {
+              name: "ReconnectingUser",
+              slug: "reconnectinguser",
+              state: "reconnecting",
+              playback: null,
+            },
+          }),
+        };
+      }
+      if (url.includes("channel=startinguser")) {
+        return {
+          isOk: true,
+          code: 200,
+          body: JSON.stringify({
+            channel: {
+              name: "StartingUser",
+              slug: "startinguser",
+              state: "starting",
+              playback: null,
+            },
+          }),
+        };
+      }
+      if (url.includes("channel=offlineuser")) {
+        return {
+          isOk: true,
+          code: 200,
+          body: JSON.stringify({
+            channel: {
+              name: "OfflineUser",
+              slug: "offlineuser",
+              state: "offline",
+              playback: null,
+            },
+          }),
+        };
+      }
+      return { isOk: false, code: 404, body: JSON.stringify({ error: { code: "not_found" } }) };
+    });
+
+    const live = extractEmbedStream("linkers", "arealhumanbean");
+    expect(live.hlsUrl).toBe("https://live-r2.linkers.ooo/live/abc/gen/master.m3u8");
+    expect(live.authorName).toBe("ARealHumanBean");
+    expect(live.title).toBe("ARealHumanBean's stream");
+    expect(live.viewCount).toBe(966);
+    expect(live.isLive).toBe(true);
+    expect(live.headers).toEqual({
+      Referer: "https://linkers.ooo/",
+      Origin: "https://linkers.ooo",
+    });
+
+    expect(() => extractEmbedStream("linkers", "reconnectinguser")).toThrow(/currently reconnecting/i);
+    expect(() => extractEmbedStream("linkers", "startinguser")).toThrow(/currently starting/i);
+    expect(() => extractEmbedStream("linkers", "offlineuser")).toThrow(/currently offline/i);
+    expect(() => extractEmbedStream("linkers", "missinguser")).toThrow(/was not found/i);
+  });
+
   it("throws actionable error for unsupported platforms", () => {
     expect(() => extractEmbedStream("rumble", "v99999")).toThrow(
       /Rumble.*not supported yet.*destiny\.gg\/bigscreen#rumble\/v99999/i

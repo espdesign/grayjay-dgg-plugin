@@ -175,4 +175,113 @@ describe("Grayjay plugin integration", () => {
     expect(ws.sent[2]).toBe(JSON.stringify({ type: "watching", data: null }));
     expect(ws.closed).toBe(true);
   });
+
+  it("shows active dggApi:embeds streams when Destiny is offline and plays Linkers HLS", () => {
+    const sockets: MockSocketRecord[] = [];
+    installMockGrayjayGlobals(
+      (_method, url) => {
+        if (url.includes("destiny.gg/api/info/stream")) {
+          return {
+            isOk: true,
+            code: 200,
+            body: JSON.stringify({
+              data: { streams: { youtube: { live: false }, kick: null, twitch: null } },
+            }),
+          };
+        }
+        if (url.includes("linkers.ooo/streaming/api/v1/bootstrap")) {
+          return {
+            isOk: true,
+            code: 200,
+            body: JSON.stringify({
+              channel: {
+                name: "ARealHumanBean",
+                slug: "arealhumanbean",
+                title: "ARealHumanBean's stream",
+                state: "live",
+                viewerCount: 966,
+                playback: {
+                  url: "https://live-r2.linkers.ooo/live/abc/gen/master.m3u8",
+                  protocol: "hls",
+                },
+              },
+            }),
+          };
+        }
+        if (url.includes("vyneer.me/tools/embeds")) {
+          return { isOk: true, code: 200, body: JSON.stringify([]) };
+        }
+        return { isOk: false, code: 404, body: "" };
+      },
+      { sockets }
+    );
+
+    const p = createPluginSource();
+    p.enable(
+      { id: "dgg-test", name: "Destiny.gg Bigscreen" },
+      { minChatters: "5", showCommunityEmbeds: "true", showUnsupportedPlatforms: "true" }
+    );
+
+    expect(sockets).toHaveLength(1);
+    const ws = sockets[0];
+    ws.triggerOpen();
+    ws.triggerMessage({
+      type: "dggApi:embeds",
+      data: [
+        {
+          platform: "linkers",
+          id: "arealhumanbean",
+          count: 577,
+          mediaItem: {
+            identifier: { platform: "linkers", mediaId: "arealhumanbean" },
+            metadata: {
+              previewUrl: null,
+              displayName: "ARealHumanBean",
+              title: "ARealHumanBean's stream",
+              createdDate: null,
+              live: true,
+              viewers: 986,
+            },
+          },
+        },
+        {
+          platform: "kick",
+          id: "naysgarden",
+          count: 14,
+          mediaItem: {
+            identifier: { platform: "kick", mediaId: "naysgarden" },
+            metadata: {
+              previewUrl: "https://web.kick.com/api/v1/channels/3159519/thumbnail.jpeg?height=720",
+              displayName: "NaysGarden",
+              title: "MORNING RECOVERY AND RESCUE SHOW SHOW!",
+              createdDate: "2026-12-19T11:06:21+00:00",
+              live: true,
+              viewers: 17,
+            },
+          },
+        },
+      ],
+    });
+
+    const home = p.getHome();
+    expect(home.results.map((v) => v.url)).toEqual([
+      "https://www.destiny.gg/bigscreen#linkers/arealhumanbean",
+      "https://www.destiny.gg/bigscreen#kick/naysgarden",
+    ]);
+    expect(home.results[0].name).toBe(
+      "[Linkers] ARealHumanBean (577 DGGers) — ARealHumanBean's stream"
+    );
+    expect(home.results[1].name).toBe(
+      "[Kick] NaysGarden (14 DGGers) — MORNING RECOVERY AND RESCUE SHOW SHOW!"
+    );
+
+    const details = p.getContentDetails("https://www.destiny.gg/bigscreen#linkers/arealhumanbean");
+    expect(details.name).toBe("[Linkers] ARealHumanBean's stream");
+    expect(details.isLive).toBe(true);
+    expect(details.live?.url).toBe("https://live-r2.linkers.ooo/live/abc/gen/master.m3u8");
+    expect(details.live?.requestModifier?.headers).toEqual({
+      Referer: "https://linkers.ooo/",
+      Origin: "https://linkers.ooo",
+    });
+  });
 });

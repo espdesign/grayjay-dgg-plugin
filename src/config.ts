@@ -1,5 +1,5 @@
 export const PLATFORM_NAME = "Destiny.gg Bigscreen";
-export const PLUGIN_VERSION = "0.1.4";
+export const PLUGIN_VERSION = "0.1.5";
 export const DEFAULT_PLUGIN_ID = "b6d9f12c-84a3-4e2e-9d1a-5f20c3e7a489";
 
 export const DGG_BASE_URL = "https://www.destiny.gg";
@@ -8,11 +8,12 @@ export const DGG_STREAM_INFO_URL = "https://www.destiny.gg/api/info/stream";
 export const DGG_EMBED_CHAT_URL = "https://www.destiny.gg/embed/chat";
 export const DGG_LIVE_WS_URL = "wss://live.destiny.gg";
 export const VYNEER_EMBEDS_URL = "https://vyneer.me/tools/embeds?t=30";
+export const LINKERS_BOOTSTRAP_URL = "https://linkers.ooo/streaming/api/v1/bootstrap";
 
 export const DEFAULT_ICON_URL = "https://www.destiny.gg/favicon-192x192.png";
 export const DEFAULT_BANNER_URL = "https://www.destiny.gg/bigscreen";
 
-export const SUPPORTED_PLATFORMS = ["youtube", "kick", "twitch", "m3u8"] as const;
+export const SUPPORTED_PLATFORMS = ["youtube", "kick", "twitch", "linkers", "m3u8"] as const;
 export type SupportedPlatform = (typeof SUPPORTED_PLATFORMS)[number];
 
 export const DESTINY_PLATFORM_PRIORITY: Record<string, number> = {
@@ -27,6 +28,8 @@ export const PLATFORM_DISPLAY_NAMES: Record<string, string> = {
   youtube: "YouTube",
   kick: "Kick",
   twitch: "Twitch",
+  linkers: "Linkers",
+  angelthump: "AngelThump",
   m3u8: "HLS",
   rumble: "Rumble",
   vimeo: "Vimeo",

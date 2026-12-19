@@ -59,6 +59,7 @@ export function createPluginSource(): PluginSource {
     enable(conf?: PluginConfig, settings?: Record<string, unknown>, _savedState?: string): void {
       state.config = conf ?? null;
       state.settings = parseSettings(settings);
+      watching.connect();
       safeLog(
         `Enabled ${PLATFORM_NAME} plugin v${PLUGIN_VERSION} (config v${conf?.version ?? "?"}, minChatters=${state.settings.minChatters}).`
       );
@@ -74,11 +75,14 @@ export function createPluginSource(): PluginSource {
     },
 
     getHome(): VideoPager {
+      watching.connect();
       const settings = getEffectiveSettings();
       const items = buildBigscreenFeed({
         includeCommunity: settings.showCommunityEmbeds,
         minChatters: settings.minChatters,
         showUnsupported: settings.showUnsupportedPlatforms,
+        liveEmbeds: watching.getLiveEmbeds(),
+        liveDestinyStreams: watching.getLiveDestinyStreams(),
       });
 
       const pluginId = getPluginId();
@@ -99,12 +103,15 @@ export function createPluginSource(): PluginSource {
     },
 
     search(query: string): VideoPager {
+      watching.connect();
       const settings = getEffectiveSettings();
       // Search always includes ALL active embeds regardless of the Home chatter threshold.
       const items = buildBigscreenFeed({
         includeCommunity: true,
         minChatters: 0,
         showUnsupported: settings.showUnsupportedPlatforms,
+        liveEmbeds: watching.getLiveEmbeds(),
+        liveDestinyStreams: watching.getLiveDestinyStreams(),
       });
 
       const pluginId = getPluginId();
@@ -172,6 +179,16 @@ export function createPluginSource(): PluginSource {
         throwScriptError(
           `Platform "${label}" is not supported yet. Open it on the web: ${canonicalUrl}`
         );
+      }
+
+      if (!matchingItem) {
+        const liveEmbeds = watching.getLiveEmbeds();
+        if (liveEmbeds) {
+          const targetIdLower = targetId.toLowerCase();
+          matchingItem = liveEmbeds.find(
+            (i) => i.platform === targetPlatform && i.id.toLowerCase() === targetIdLower
+          );
+        }
       }
 
       const extracted = extractEmbedStream(targetPlatform, targetId, matchingItem);

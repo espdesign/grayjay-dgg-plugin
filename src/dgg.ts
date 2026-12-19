@@ -35,6 +35,8 @@ export interface BuildFeedOptions {
   includeCommunity: boolean;
   minChatters: number;
   showUnsupported: boolean;
+  liveEmbeds?: BigscreenItem[] | null;
+  liveDestinyStreams?: BigscreenItem[] | null;
 }
 
 interface RawStreamEntry {
@@ -278,6 +280,95 @@ export function parseVyneerEmbeds(payload: unknown): BigscreenItem[] {
   return Array.from(deduped.values()).sort((a, b) => (b.dggChatters ?? 0) - (a.dggChatters ?? 0));
 }
 
+interface RawDggLiveEmbed {
+  platform?: string;
+  id?: string | number;
+  count?: number | string;
+  mediaItem?: {
+    identifier?: {
+      platform?: string;
+      mediaId?: string;
+    };
+    metadata?: {
+      previewUrl?: string | null;
+      displayName?: string | null;
+      title?: string | null;
+      createdDate?: string | number | null;
+      live?: boolean | null;
+      viewers?: number | string | null;
+    };
+  };
+}
+
+export function parseDggLiveEmbeds(payload: unknown): BigscreenItem[] {
+  let list: unknown[] = [];
+  if (Array.isArray(payload)) {
+    list = payload;
+  } else if (payload && typeof payload === "object") {
+    const obj = payload as Record<string, unknown>;
+    if (Array.isArray(obj.data)) list = obj.data;
+    else if (Array.isArray(obj.embeds)) list = obj.embeds;
+  }
+
+  const deduped = new Map<string, BigscreenItem>();
+  for (const raw of list) {
+    if (!raw || typeof raw !== "object") continue;
+    const entry = raw as RawDggLiveEmbed;
+    const identifier = entry.mediaItem?.identifier;
+    const metadata = entry.mediaItem?.metadata;
+
+    const rawPlatform =
+      (typeof identifier?.platform === "string" && identifier.platform) ||
+      (typeof entry.platform === "string" && entry.platform) ||
+      "";
+    const platform = normalizePlatform(rawPlatform);
+    const id = (
+      (typeof identifier?.mediaId === "string" && identifier.mediaId) ||
+      (entry.id !== undefined && entry.id !== null ? String(entry.id) : "")
+    ).trim();
+
+    if (!platform || !id) continue;
+
+    const count = toPositiveNumber(entry.count) ?? 0;
+    const key = `${platform}:${id.toLowerCase()}`;
+    const existing = deduped.get(key);
+    if (existing) {
+      existing.dggChatters = (existing.dggChatters ?? 0) + count;
+      continue;
+    }
+
+    const channelName =
+      typeof metadata?.displayName === "string" && metadata.displayName.trim()
+        ? metadata.displayName.trim()
+        : id;
+    const title =
+      typeof metadata?.title === "string" && metadata.title.trim()
+        ? metadata.title.trim()
+        : undefined;
+    const thumbnailUrl =
+      typeof metadata?.previewUrl === "string" && metadata.previewUrl.trim()
+        ? metadata.previewUrl.trim()
+        : getDefaultThumbnailUrl(platform, id);
+
+    deduped.set(key, {
+      platform,
+      id,
+      supported: isPlatformSupported(platform),
+      isDestiny: false,
+      title,
+      channelName,
+      thumbnailUrl,
+      viewers: toPositiveNumber(metadata?.viewers),
+      dggChatters: count,
+      startedAt: toUnixSeconds(metadata?.createdDate),
+      duration: 0,
+      url: buildBigscreenUrl(platform, id),
+    });
+  }
+
+  return Array.from(deduped.values()).sort((a, b) => (b.dggChatters ?? 0) - (a.dggChatters ?? 0));
+}
+
 export function fetchDestinyStreams(): BigscreenItem[] {
   const response = http.GET(DGG_STREAM_INFO_URL, { Accept: "application/json" }, false);
   if (!response.isOk) {
@@ -315,16 +406,24 @@ export function buildBigscreenFeed(options: BuildFeedOptions): BigscreenItem[] {
   try {
     destinyItems = fetchDestinyStreams();
   } catch (err) {
-    destinyError = err;
+    if (options.liveDestinyStreams != null) {
+      destinyItems = options.liveDestinyStreams;
+    } else {
+      destinyError = err;
+    }
     safeLog(`Destiny stream fetch failed: ${err instanceof Error ? err.message : String(err)}`);
   }
 
   if (options.includeCommunity) {
-    try {
-      communityItems = fetchCommunityEmbeds();
-    } catch (err) {
-      communityError = err;
-      safeLog(`Vyneer embeds fetch failed: ${err instanceof Error ? err.message : String(err)}`);
+    if (options.liveEmbeds != null) {
+      communityItems = options.liveEmbeds;
+    } else {
+      try {
+        communityItems = fetchCommunityEmbeds();
+      } catch (err) {
+        communityError = err;
+        safeLog(`Vyneer embeds fetch failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
     }
   }
 
