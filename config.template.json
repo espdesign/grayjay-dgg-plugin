@@ -53,7 +53,7 @@
       "name": "Minimum DGG Chatters (Home)",
       "description": "Minimum DGG chatters watching an embed to show it in the Home feed (Search always shows all active embeds).",
       "type": "Text",
-      "default": "5"
+      "default": "1"
     },
     {
       "variable": "showCommunityEmbeds",

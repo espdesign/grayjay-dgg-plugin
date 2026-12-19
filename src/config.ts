@@ -40,7 +40,7 @@ export const PLATFORM_DISPLAY_NAMES: Record<string, string> = {
 };
 
 export const DEFAULT_SETTINGS = {
-  minChatters: 5,
+  minChatters: 1,
   showCommunityEmbeds: true,
   showUnsupportedPlatforms: true,
 };
