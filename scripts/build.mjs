@@ -93,6 +93,12 @@ async function copyStaticAssets() {
   }
 }
 
+const templateConfigForDefine = JSON.parse(fs.readFileSync(configTemplatePath, "utf8"));
+const baseSourceUrl = String(templateConfigForDefine.sourceUrl || "").replace(
+  /\/config\.json$/,
+  channel === "staging" ? "/staging" : ""
+);
+
 const buildOptions = {
   entryPoints: [path.join(rootDir, "src", "index.ts")],
   bundle: true,
@@ -103,6 +109,10 @@ const buildOptions = {
   charset: "utf8",
   logLevel: "info",
   legalComments: "none",
+  define: {
+    __DEFAULT_PLUGIN_ICON_URL__: JSON.stringify(`${baseSourceUrl}/icon.png`),
+    __DEFAULT_PLATFORM_ICONS_BASE_URL__: JSON.stringify(`${baseSourceUrl}/icons`),
+  },
 };
 
 export async function buildOnce() {

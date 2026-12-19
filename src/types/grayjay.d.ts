@@ -290,4 +290,6 @@ declare global {
         };
       }
     | undefined;
+  var __DEFAULT_PLUGIN_ICON_URL__: string | undefined;
+  var __DEFAULT_PLATFORM_ICONS_BASE_URL__: string | undefined;
 }
